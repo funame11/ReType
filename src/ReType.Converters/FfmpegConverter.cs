@@ -163,9 +163,16 @@ public sealed class FfmpegConverter : IConverter
     private static string Args(string inputPath, string outputPath, string extraArguments = "") =>
         $"-hide_banner -loglevel error -y -i \"{inputPath}\" {extraArguments} \"{outputPath}\"";
 
+    /// <summary>
+    /// Re-encode profile per target container. Containers whose muxer rejects
+    /// H.264/AAC (MPEG-PS, Ogg) need their own codecs; verified against the
+    /// bundled ffmpeg build.
+    /// </summary>
     private static string EncodeArgs(string toExt) => toExt.ToLowerInvariant() switch
     {
         ".webm" => "-c:v libvpx-vp9 -crf 30 -b:v 0 -c:a libopus",
+        ".mpg" or ".mpeg" => "-c:v mpeg2video -c:a mp2",
+        ".ogv" => "-c:v libtheora -c:a libvorbis",
         _ => "-c:v libx264 -preset veryfast -crf 23 -c:a aac",
     };
 

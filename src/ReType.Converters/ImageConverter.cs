@@ -15,6 +15,7 @@ public sealed class ImageConverter : IConverter
     {
         [".jpg"] = BitmapEncoder.JpegEncoderId,
         [".jpeg"] = BitmapEncoder.JpegEncoderId,
+        [".jfif"] = BitmapEncoder.JpegEncoderId,
         [".png"] = BitmapEncoder.PngEncoderId,
         [".bmp"] = BitmapEncoder.BmpEncoderId,
         [".gif"] = BitmapEncoder.GifEncoderId,
@@ -24,7 +25,7 @@ public sealed class ImageConverter : IConverter
 
     /// <summary>Target formats that cannot store transparency.</summary>
     private static readonly HashSet<string> OpaqueTargets =
-        new(StringComparer.OrdinalIgnoreCase) { ".jpg", ".jpeg", ".bmp" };
+        new(StringComparer.OrdinalIgnoreCase) { ".jpg", ".jpeg", ".jfif", ".bmp" };
 
     public bool CanConvert(string fromExt, string toExt) =>
         ConversionMatrix.IsSupported(fromExt, toExt) && EncoderIds.ContainsKey(toExt);

@@ -32,6 +32,7 @@ public sealed class ImageConverterTests : IDisposable
 
     [Theory]
     [InlineData(".jpg")]
+    [InlineData(".jfif")]
     [InlineData(".bmp")]
     [InlineData(".png")]
     [InlineData(".tif")]
@@ -113,6 +114,7 @@ public sealed class ImageConverterTests : IDisposable
         bool ok = ext switch
         {
             ".jpg" => bytes.Length > 3 && bytes[0] == 0xFF && bytes[1] == 0xD8 && bytes[2] == 0xFF,
+            ".jfif" => bytes.Length > 3 && bytes[0] == 0xFF && bytes[1] == 0xD8 && bytes[2] == 0xFF,
             ".png" => bytes.Length > 8 && bytes[0] == 0x89 && bytes[1] == 0x50,
             ".bmp" => bytes.Length > 2 && bytes[0] == (byte)'B' && bytes[1] == (byte)'M',
             ".tif" => bytes.Length > 4 && bytes[0] == (byte)'I' && bytes[1] == (byte)'I',

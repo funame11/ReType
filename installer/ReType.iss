@@ -51,17 +51,23 @@ Root: HKA; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: s
 
 function ContextMenuTarget(Ext: string): string;
 begin
-  if (Ext = '.jpg') or (Ext = '.jpeg') or (Ext = '.png') or (Ext = '.webp') or
-     (Ext = '.bmp') or (Ext = '.gif') or (Ext = '.tif') or (Ext = '.tiff') then
+  if (Ext = '.jpg') or (Ext = '.jpeg') or (Ext = '.jfif') or (Ext = '.png') or
+     (Ext = '.webp') or (Ext = '.bmp') or (Ext = '.gif') or (Ext = '.tif') or
+     (Ext = '.tiff') then
     Result := '.webp'
-  else if (Ext = '.mp4') or (Ext = '.mkv') or (Ext = '.mov') or (Ext = '.webm') or
-          (Ext = '.avi') or (Ext = '.ts') then
+  else if (Ext = '.mp4') or (Ext = '.m4v') or (Ext = '.mkv') or (Ext = '.mov') or
+          (Ext = '.webm') or (Ext = '.avi') or (Ext = '.ts') or (Ext = '.m2ts') or
+          (Ext = '.mts') or (Ext = '.mpg') or (Ext = '.mpeg') or (Ext = '.wmv') or
+          (Ext = '.flv') or (Ext = '.3gp') or (Ext = '.ogv') then
     Result := '.mp4'
   else if (Ext = '.mp3') or (Ext = '.wav') or (Ext = '.flac') or (Ext = '.m4a') or
-          (Ext = '.aac') or (Ext = '.ogg') or (Ext = '.opus') or (Ext = '.wma') then
+          (Ext = '.aac') or (Ext = '.ogg') or (Ext = '.opus') or (Ext = '.wma') or
+          (Ext = '.mka') or (Ext = '.ac3') or (Ext = '.aif') or (Ext = '.aiff') then
     Result := '.mp3'
-  else if (Ext = '.md') or (Ext = '.html') or (Ext = '.htm') or (Ext = '.txt') or
-          (Ext = '.docx') or (Ext = '.epub') or (Ext = '.rst') or (Ext = '.rtf') then
+  else if (Ext = '.md') or (Ext = '.markdown') or (Ext = '.mdown') or (Ext = '.mkd') or
+          (Ext = '.html') or (Ext = '.htm') or (Ext = '.txt') or (Ext = '.docx') or
+          (Ext = '.odt') or (Ext = '.epub') or (Ext = '.rst') or (Ext = '.rtf') or
+          (Ext = '.tex') or (Ext = '.latex') or (Ext = '.ipynb') then
     Result := '.docx'
   else
     Result := '';
@@ -69,10 +75,13 @@ end;
 
 function ContextMenuExts: array of string;
 begin
-  Result := ['.jpg', '.jpeg', '.png', '.webp', '.bmp', '.gif', '.tif', '.tiff',
-             '.mp4', '.mkv', '.mov', '.webm', '.avi', '.ts',
+  Result := ['.jpg', '.jpeg', '.jfif', '.png', '.webp', '.bmp', '.gif', '.tif', '.tiff',
+             '.mp4', '.m4v', '.mkv', '.mov', '.webm', '.avi', '.ts', '.m2ts', '.mts',
+             '.mpg', '.mpeg', '.wmv', '.flv', '.3gp', '.ogv',
              '.mp3', '.wav', '.flac', '.m4a', '.aac', '.ogg', '.opus', '.wma',
-             '.md', '.html', '.htm', '.txt', '.docx', '.epub', '.rst', '.rtf'];
+             '.mka', '.ac3', '.aif', '.aiff',
+             '.md', '.markdown', '.mdown', '.mkd', '.html', '.htm', '.txt', '.docx',
+             '.odt', '.epub', '.rst', '.rtf', '.tex', '.latex', '.ipynb'];
 end;
 
 procedure RegisterContextMenu;

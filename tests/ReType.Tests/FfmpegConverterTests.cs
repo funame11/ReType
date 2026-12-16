@@ -87,6 +87,86 @@ public sealed class FfmpegConverterTests : IDisposable
     }
 
     [Fact]
+    public async Task Mp4ToWmv_RemuxesLosslessly()
+    {
+        if (Ffmpeg is null)
+        {
+            return;
+        }
+
+        var mp4 = await CreateSampleMp4Async();
+        var wmv = Path.Combine(_dir, "sample.wmv");
+
+        await _converter.ConvertAsync(mp4, ".mp4", ".wmv", wmv, CancellationToken.None);
+
+        var bytes = await File.ReadAllBytesAsync(wmv);
+        // ASF/WMV files start with the ASF GUID header (30 26 B2 75 ...).
+        Assert.True(bytes.Length > 4 &&
+            bytes[0] == 0x30 && bytes[1] == 0x26 && bytes[2] == 0xB2 && bytes[3] == 0x75,
+            "output is not an ASF/WMV container");
+    }
+
+    [Fact]
+    public async Task Mp4ToMpg_ReEncodesToMpegProgramStream()
+    {
+        if (Ffmpeg is null)
+        {
+            return;
+        }
+
+        var mp4 = await CreateSampleMp4Async();
+        var mpg = Path.Combine(_dir, "sample.mpg");
+
+        await _converter.ConvertAsync(mp4, ".mp4", ".mpg", mpg, CancellationToken.None);
+
+        var bytes = await File.ReadAllBytesAsync(mpg);
+        // MPEG program streams start with the pack start code 00 00 01 BA.
+        Assert.True(bytes.Length > 4 &&
+            bytes[0] == 0x00 && bytes[1] == 0x00 && bytes[2] == 0x01 && bytes[3] == 0xBA,
+            "output is not an MPEG program stream");
+    }
+
+    [Fact]
+    public async Task Mp4ToOgv_ReEncodesToOgg()
+    {
+        if (Ffmpeg is null)
+        {
+            return;
+        }
+
+        var mp4 = await CreateSampleMp4Async();
+        var ogv = Path.Combine(_dir, "sample.ogv");
+
+        await _converter.ConvertAsync(mp4, ".mp4", ".ogv", ogv, CancellationToken.None);
+
+        var bytes = await File.ReadAllBytesAsync(ogv);
+        Assert.True(bytes.Length > 4 &&
+            bytes[0] == (byte)'O' && bytes[1] == (byte)'g' && bytes[2] == (byte)'g' && bytes[3] == (byte)'S',
+            "output is not an Ogg container");
+    }
+
+    [Fact]
+    public async Task WavToMka_ProducesMatroskaAudio()
+    {
+        if (Ffmpeg is null)
+        {
+            return;
+        }
+
+        var wav = Path.Combine(_dir, "tone.wav");
+        var mka = Path.Combine(_dir, "tone.mka");
+        await File.WriteAllBytesAsync(wav, BuildSilentWav(TimeSpan.FromMilliseconds(200)));
+
+        await _converter.ConvertAsync(wav, ".wav", ".mka", mka, CancellationToken.None);
+
+        var bytes = await File.ReadAllBytesAsync(mka);
+        // Matroska (EBML) magic, shared with .mkv/.webm.
+        Assert.True(bytes.Length > 4 &&
+            bytes[0] == 0x1A && bytes[1] == 0x45 && bytes[2] == 0xDF && bytes[3] == 0xA3,
+            "output is not a Matroska container");
+    }
+
+    [Fact]
     public void CanConvert_RespectsMatrix()
     {
         Assert.True(_converter.CanConvert(".mp4", ".mkv"));

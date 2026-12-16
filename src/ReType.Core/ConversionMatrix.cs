@@ -17,23 +17,31 @@ public enum ConversionCategory
 public static class ConversionMatrix
 {
     public static readonly IReadOnlyList<string> ImageFormats =
-        [".jpg", ".jpeg", ".png", ".webp", ".bmp", ".gif", ".tif", ".tiff"];
+        [".jpg", ".jpeg", ".jfif", ".png", ".webp", ".bmp", ".gif", ".tif", ".tiff"];
 
     public static readonly IReadOnlyList<string> VideoFormats =
-        [".mp4", ".mkv", ".mov", ".webm", ".avi", ".ts"];
+        [".mp4", ".m4v", ".mkv", ".mov", ".webm", ".avi", ".ts", ".m2ts", ".mts",
+         ".mpg", ".mpeg", ".wmv", ".flv", ".3gp", ".ogv"];
 
     public static readonly IReadOnlyList<string> AudioFormats =
-        [".mp3", ".wav", ".flac", ".m4a", ".aac", ".ogg", ".opus", ".wma"];
+        [".mp3", ".wav", ".flac", ".m4a", ".aac", ".ogg", ".opus", ".wma",
+         ".mka", ".ac3", ".aif", ".aiff"];
 
     public static readonly IReadOnlyList<string> DocumentFormats =
-        [".md", ".html", ".htm", ".txt", ".docx", ".epub", ".rst", ".rtf"];
+        [".md", ".markdown", ".mdown", ".mkd", ".html", ".htm", ".txt", ".docx",
+         ".odt", ".epub", ".rst", ".rtf", ".tex", ".latex", ".ipynb"];
 
     /// <summary>Extension groups that denote the same format; renaming between them needs no conversion.</summary>
     private static readonly string[][] SameFormatGroups =
     [
-        [".jpg", ".jpeg"],
+        [".jpg", ".jpeg", ".jfif"],
         [".tif", ".tiff"],
         [".htm", ".html"],
+        [".md", ".markdown", ".mdown", ".mkd"],
+        [".tex", ".latex"],
+        [".ts", ".m2ts", ".mts"],
+        [".mpg", ".mpeg"],
+        [".aif", ".aiff"],
     ];
 
     public static string Normalize(string extension) => extension.ToLowerInvariant();

@@ -73,6 +73,81 @@ public sealed class PandocConverterTests : IDisposable
     }
 
     [Fact]
+    public async Task MdToOdt_ProducesZipContainer()
+    {
+        if (ToolRunner.Locate("pandoc.exe") is null)
+        {
+            return;
+        }
+
+        var md = Path.Combine(_dir, "doc.md");
+        var odt = Path.Combine(_dir, "doc.odt");
+        await File.WriteAllTextAsync(md, SampleMarkdown);
+
+        await _converter.ConvertAsync(md, ".md", ".odt", odt, CancellationToken.None);
+
+        var bytes = await File.ReadAllBytesAsync(odt);
+        Assert.True(bytes.Length > 4 && bytes[0] == 0x50 && bytes[1] == 0x4B, "odt should be a zip container");
+    }
+
+    [Fact]
+    public async Task MdToTex_ProducesLatexSource()
+    {
+        if (ToolRunner.Locate("pandoc.exe") is null)
+        {
+            return;
+        }
+
+        var md = Path.Combine(_dir, "doc.md");
+        var tex = Path.Combine(_dir, "doc.tex");
+        await File.WriteAllTextAsync(md, SampleMarkdown);
+
+        await _converter.ConvertAsync(md, ".md", ".tex", tex, CancellationToken.None);
+
+        var content = await File.ReadAllTextAsync(tex);
+        Assert.Contains("\\section", content);
+        Assert.Contains("\\textbf", content);
+    }
+
+    [Fact]
+    public async Task TexToMd_ReadsLatexSource()
+    {
+        if (ToolRunner.Locate("pandoc.exe") is null)
+        {
+            return;
+        }
+
+        var tex = Path.Combine(_dir, "doc.tex");
+        var md = Path.Combine(_dir, "doc.md");
+        await File.WriteAllTextAsync(tex, "\\section{Title}\n\nHello \\textbf{world}.\n");
+
+        await _converter.ConvertAsync(tex, ".tex", ".md", md, CancellationToken.None);
+
+        var content = await File.ReadAllTextAsync(md);
+        Assert.Contains("Title", content);
+        Assert.Contains("Hello", content);
+    }
+
+    [Fact]
+    public async Task MdToIpynb_ProducesNotebookJson()
+    {
+        if (ToolRunner.Locate("pandoc.exe") is null)
+        {
+            return;
+        }
+
+        var md = Path.Combine(_dir, "doc.md");
+        var ipynb = Path.Combine(_dir, "doc.ipynb");
+        await File.WriteAllTextAsync(md, SampleMarkdown);
+
+        await _converter.ConvertAsync(md, ".md", ".ipynb", ipynb, CancellationToken.None);
+
+        var content = await File.ReadAllTextAsync(ipynb);
+        Assert.Contains("\"cells\"", content);
+        Assert.Contains("\"nbformat\"", content);
+    }
+
+    [Fact]
     public void CanConvert_RespectsMatrix()
     {
         Assert.True(_converter.CanConvert(".md", ".docx"));

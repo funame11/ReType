@@ -120,12 +120,14 @@ git push origin v0.2.0
 
 | カテゴリ | 拡張子 | エンジン |
 |---|---|---|
-| 画像 | jpg / jpeg / png / webp / bmp / gif / tif / tiff | Windows 内蔵コーデック（WebP のみ ffmpeg） |
-| 動画 | mp4 / mkv / mov / webm / avi / ts | ffmpeg（互換なら無劣化リパック、非互換なら再エンコード） |
-| 音声 | mp3 / wav / flac / m4a / aac / ogg / opus / wma | ffmpeg |
-| 文書 | md / html / txt / docx / epub / rst / rtf | pandoc |
+| 画像 | jpg / jpeg / jfif / png / webp / bmp / gif / tif / tiff | Windows 内蔵コーデック（WebP のみ ffmpeg） |
+| 動画 | mp4 / m4v / mkv / mov / webm / avi / ts / m2ts / mts / mpg / mpeg / wmv / flv / 3gp / ogv | ffmpeg（互換なら無劣化リパック、非互換なら再エンコード） |
+| 音声 | mp3 / wav / flac / m4a / aac / ogg / opus / wma / mka / ac3 / aif / aiff | ffmpeg |
+| 文書 | md / markdown / mdown / mkd / html / htm / txt / docx / odt / epub / rst / rtf / tex / latex / ipynb | pandoc |
 
-- `.jpg → .jpeg` など同一形式の拡張子変更は、単なる名前変更として素通しします。
+- `.jpg → .jpeg` や `.md → .markdown` のような同一形式の拡張子変更は、
+  単なる名前変更として素通しします（`.ts` / `.m2ts` / `.mts`、`.mpg` / `.mpeg`、
+  `.aif` / `.aiff`、`.tex` / `.latex` なども同様）。
 - カテゴリをまたぐ変換（画像→音声など）は未対応です。両方の拡張子既知の形式
   （例 `.jpg → .mp3`）の場合のみ、拡張子を元に戻して通知します。
 - ダウンロードや一時保存に伴うリネーム（`.tmp` / `.crdownload` / `.part` /
