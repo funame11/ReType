@@ -49,7 +49,7 @@ jobs:
             "$hash  $($_.Name)"
           } | Set-Content -Path dist/checksums.txt -Encoding ascii
           Get-Content dist/checksums.txt
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v3
         with:
           files: |
             dist/ReType-Setup-*.exe
