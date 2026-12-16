@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text;
+using ReType.Core.Logging;
 
 namespace ReType.Converters;
 
@@ -7,6 +8,9 @@ namespace ReType.Converters;
 public static class ToolRunner
 {
     public sealed record ToolResult(int ExitCode, string StandardOutput, string StandardError);
+
+    /// <summary>Keeps log lines bounded when a tool spews diagnostics.</summary>
+    private const int MaxLoggedOutput = 2000;
 
     /// <summary>
     /// Resolves a tool executable by name. Search order: the thirdparty\bin folder
@@ -63,6 +67,7 @@ public static class ToolRunner
             StandardErrorEncoding = Encoding.UTF8,
         };
 
+        Log.Info($"Tool: {Path.GetFileName(executable)} {arguments}");
         using var process = Process.Start(startInfo)
             ?? throw new InvalidOperationException($"Failed to start {executable}");
 
@@ -84,6 +89,7 @@ public static class ToolRunner
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
             TryKill(process);
+            Log.Error($"Tool timed out: {Path.GetFileName(executable)} {arguments}");
             throw new TimeoutException($"{Path.GetFileName(executable)} timed out");
         }
         catch (OperationCanceledException)
@@ -92,8 +98,17 @@ public static class ToolRunner
             throw;
         }
 
-        return new ToolResult(process.ExitCode, await stdoutTask, await stderrTask);
+        var result = new ToolResult(process.ExitCode, await stdoutTask, await stderrTask);
+        if (result.ExitCode != 0)
+        {
+            Log.Error($"Tool failed (exit {result.ExitCode}): {Path.GetFileName(executable)} {arguments}\n{Truncate(result.StandardError)}");
+        }
+
+        return result;
     }
+
+    private static string Truncate(string text) =>
+        text.Length <= MaxLoggedOutput ? text : text[..MaxLoggedOutput] + "...";
 
     private static void TryKill(Process process)
     {

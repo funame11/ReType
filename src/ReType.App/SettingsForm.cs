@@ -395,7 +395,8 @@ public sealed class SettingsForm : Form
 
         _undoButton.Enabled = _undoHandler is not null
             && entry.Outcome == ConversionOutcome.Succeeded
-            && File.Exists(entry.NewPath);
+            && (File.Exists(entry.NewPath)
+                || (entry.BackupPath is not null && File.Exists(entry.BackupPath)));
         _revealButton.Enabled = File.Exists(entry.NewPath) || File.Exists(entry.OldPath);
     }
 
@@ -439,7 +440,9 @@ public sealed class SettingsForm : Form
         try
         {
             var error = await _undoHandler(entry);
-            _historyStatus.Text = error ?? "元に戻しました（ロスレスでない形式は再エンコードされています）";
+            _historyStatus.Text = error ?? (entry.BackupPath is not null || entry.KeptOriginal
+                ? "元に戻しました"
+                : "元に戻しました（バックアップがないため再エンコードされています）");
             PopulateHistory();
         }
         catch (Exception ex)

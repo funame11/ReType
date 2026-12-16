@@ -27,6 +27,15 @@ dotnet publish src/ReType.App -c Release -r win-x64 --self-contained true `
     -o "$root\publish"
 if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed" }
 
+# 2b. CLI next to the app exe: the Explorer context menu calls it, and it
+# shares the app's thirdparty\bin tools and log folder.
+dotnet publish src/ReType.Cli -c Release -r win-x64 --self-contained true `
+    -p:PublishSingleFile=true `
+    -p:IncludeNativeLibrariesForSelfExtract=true `
+    -p:Version=$Version `
+    -o "$root\publish"
+if ($LASTEXITCODE -ne 0) { throw "dotnet publish (CLI) failed" }
+
 # Single-file publish does not bundle None items; place the tools next to the exe.
 New-Item -ItemType Directory -Force "$root\publish\thirdparty\bin" | Out-Null
 Copy-Item "$root\thirdparty\bin\*.exe" "$root\publish\thirdparty\bin\" -Force

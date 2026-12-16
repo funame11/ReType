@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Net;
 using System.Net.Http;
+using ReType.Core.Logging;
 
 namespace ReType.Core.Updates;
 
@@ -31,16 +32,27 @@ public sealed class UpdateChecker
     /// <summary>The latest published release, or null when the repository has none yet.</summary>
     public async Task<ReleaseInfo?> GetLatestReleaseAsync(CancellationToken cancellationToken = default)
     {
-        using var response = await Http.GetAsync(
-            $"https://api.github.com/repos/{Repository}/releases/latest", cancellationToken);
-        if (response.StatusCode == HttpStatusCode.NotFound)
+        try
         {
-            return null;
-        }
+            using var response = await Http.GetAsync(
+                $"https://api.github.com/repos/{Repository}/releases/latest", cancellationToken);
+            if (response.StatusCode == HttpStatusCode.NotFound)
+            {
+                Log.Info("Update check: no published release found");
+                return null;
+            }
 
-        response.EnsureSuccessStatusCode();
-        var json = await response.Content.ReadAsStringAsync(cancellationToken);
-        return ReleaseInfo.Parse(json);
+            response.EnsureSuccessStatusCode();
+            var json = await response.Content.ReadAsStringAsync(cancellationToken);
+            var release = ReleaseInfo.Parse(json);
+            Log.Info($"Update check: latest release {release?.TagName ?? "unknown"}");
+            return release;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Log.Error("Update check failed", ex);
+            throw;
+        }
     }
 
     public static bool IsUpdateAvailable(ReleaseInfo? release, Version current) =>
@@ -52,33 +64,44 @@ public sealed class UpdateChecker
         string destinationPath,
         CancellationToken cancellationToken = default)
     {
-        using var response = await Http.GetAsync(release.DownloadUrl, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
-        response.EnsureSuccessStatusCode();
-
-        var partialPath = destinationPath + ".partial";
+        Log.Info($"Update download started: {release.DownloadUrl}");
         try
         {
-            await using (var source = await response.Content.ReadAsStreamAsync(cancellationToken))
-            await using (var target = File.Create(partialPath))
-            {
-                await source.CopyToAsync(target, cancellationToken);
-            }
+            using var response = await Http.GetAsync(release.DownloadUrl, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+            response.EnsureSuccessStatusCode();
 
-            File.Move(partialPath, destinationPath, overwrite: true);
-        }
-        catch
-        {
+            var partialPath = destinationPath + ".partial";
             try
             {
-                if (File.Exists(partialPath))
+                await using (var source = await response.Content.ReadAsStreamAsync(cancellationToken))
+                await using (var target = File.Create(partialPath))
                 {
-                    File.Delete(partialPath);
+                    await source.CopyToAsync(target, cancellationToken);
                 }
+
+                File.Move(partialPath, destinationPath, overwrite: true);
             }
-            catch (IOException)
+            catch
             {
+                try
+                {
+                    if (File.Exists(partialPath))
+                    {
+                        File.Delete(partialPath);
+                    }
+                }
+                catch (IOException)
+                {
+                }
+
+                throw;
             }
 
+            Log.Info($"Update download completed: {destinationPath}");
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Log.Error($"Update download failed: {release.DownloadUrl}", ex);
             throw;
         }
     }
@@ -100,6 +123,7 @@ public static class UpdateApplier
     public static void ApplyAndRestart(string installerPath, string? appExePath)
     {
         installerPath = Path.GetFullPath(installerPath);
+        Log.Info($"Update handoff: running installer {installerPath}");
 
         string InstallCmd(string path) =>
             "$p = Start-Process -FilePath '" + path + "' -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait -PassThru";

@@ -13,7 +13,11 @@ public enum ConversionOutcome
     Canceled,
 }
 
-/// <summary>One logged conversion. OldPath/NewPath follow the rename decision.</summary>
+/// <summary>
+/// One logged conversion. OldPath/NewPath follow the rename decision.
+/// BackupPath points at the kept pre-conversion original (lossless undo);
+/// KeptOriginal marks copy conversions, whose undo only removes the copy.
+/// </summary>
 public sealed record ConversionEntry(
     DateTimeOffset Timestamp,
     string OldPath,
@@ -21,7 +25,9 @@ public sealed record ConversionEntry(
     string FromExtension,
     string ToExtension,
     ConversionOutcome Outcome,
-    string? Reason = null);
+    string? Reason = null,
+    string? BackupPath = null,
+    bool KeptOriginal = false);
 
 /// <summary>
 /// Persistent log of recent conversions (newest first, capped) stored as JSON

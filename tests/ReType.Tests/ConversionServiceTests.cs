@@ -245,6 +245,114 @@ public sealed class ConversionServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task ProcessRenameAsync_KeepsBackupAndRecordsItInHistory()
+    {
+        var history = new ConversionHistoryStore(Path.Combine(_dir, "history.json"));
+        var backups = new BackupStore(Path.Combine(_dir, "backups"));
+
+        var oldPath = CreateFile("photo.jpg", "ORIGINAL-BYTES");
+        var newPath = Path.Combine(_dir, "photo.webp");
+        File.Move(oldPath, newPath);
+
+        var service = MakeService(new FakeConverter(canConvert: true, produce: "CONVERTED"), history, backups);
+        await service.ProcessRenameAsync(new RenameDetector().Detect(oldPath, newPath), CancellationToken.None);
+
+        var entry = history.Load().Single(e => e.Outcome == ConversionOutcome.Succeeded);
+        Assert.NotNull(entry.BackupPath);
+        Assert.True(File.Exists(entry.BackupPath));
+        Assert.Equal("ORIGINAL-BYTES", File.ReadAllText(entry.BackupPath!));
+    }
+
+    [Fact]
+    public async Task UndoAsync_RestoresBackupBitIdentically()
+    {
+        var history = new ConversionHistoryStore(Path.Combine(_dir, "history.json"));
+        var backups = new BackupStore(Path.Combine(_dir, "backups"));
+
+        var oldPath = CreateFile("photo.jpg", "ORIGINAL-BYTES");
+        var newPath = Path.Combine(_dir, "photo.webp");
+        File.Move(oldPath, newPath);
+
+        var service = MakeService(new FakeConverter(canConvert: true, produce: "CONVERTED"), history, backups);
+        await service.ProcessRenameAsync(new RenameDetector().Detect(oldPath, newPath), CancellationToken.None);
+        var entry = history.Load().Single(e => e.Outcome == ConversionOutcome.Succeeded);
+
+        var error = await service.UndoAsync(entry, CancellationToken.None);
+
+        Assert.Null(error);
+        Assert.True(File.Exists(oldPath));
+        // Bit-identical restore: the original bytes, not the converted output.
+        Assert.Equal("ORIGINAL-BYTES", File.ReadAllText(oldPath));
+        Assert.False(File.Exists(newPath));
+        Assert.False(File.Exists(entry.BackupPath));
+        Assert.Contains(history.Load(), e => e.Outcome == ConversionOutcome.Undone);
+    }
+
+    [Fact]
+    public async Task UndoAsync_ConvertedFileDeleted_RestoresFromBackupAnyway()
+    {
+        var history = new ConversionHistoryStore(Path.Combine(_dir, "history.json"));
+        var backups = new BackupStore(Path.Combine(_dir, "backups"));
+
+        var oldPath = CreateFile("photo.jpg", "ORIGINAL-BYTES");
+        var newPath = Path.Combine(_dir, "photo.webp");
+        File.Move(oldPath, newPath);
+
+        var service = MakeService(new FakeConverter(canConvert: true, produce: "CONVERTED"), history, backups);
+        await service.ProcessRenameAsync(new RenameDetector().Detect(oldPath, newPath), CancellationToken.None);
+        var entry = history.Load().Single(e => e.Outcome == ConversionOutcome.Succeeded);
+        File.Delete(newPath); // the user removed the converted file before undoing
+
+        var error = await service.UndoAsync(entry, CancellationToken.None);
+
+        Assert.Null(error);
+        Assert.True(File.Exists(oldPath));
+        Assert.Equal("ORIGINAL-BYTES", File.ReadAllText(oldPath));
+    }
+
+    [Fact]
+    public async Task UndoAsync_LegacyEntryWithoutBackup_FallsBackToReEncode()
+    {
+        var history = new ConversionHistoryStore(Path.Combine(_dir, "history.json"));
+
+        var oldPath = CreateFile("photo.jpg", "ORIGINAL");
+        var newPath = Path.Combine(_dir, "photo.webp");
+        File.Move(oldPath, newPath);
+
+        // No backup store: the entry records no backup and undo re-encodes.
+        var service = MakeService(new FakeConverter(canConvert: true, produce: "RE-ENCODED"), history);
+        await service.ProcessRenameAsync(new RenameDetector().Detect(oldPath, newPath), CancellationToken.None);
+        var entry = history.Load().Single(e => e.Outcome == ConversionOutcome.Succeeded);
+        Assert.Null(entry.BackupPath);
+
+        var error = await service.UndoAsync(entry, CancellationToken.None);
+
+        Assert.Null(error);
+        Assert.True(File.Exists(oldPath));
+        Assert.Equal("RE-ENCODED", File.ReadAllText(oldPath));
+    }
+
+    [Fact]
+    public async Task UndoAsync_CopyEntry_RemovesCopyAndKeepsOriginal()
+    {
+        var history = new ConversionHistoryStore(Path.Combine(_dir, "history.json"));
+        var originalPath = CreateFile("photo.jpg", "ORIGINAL");
+
+        var service = MakeService(new FakeConverter(canConvert: true, produce: "CONVERTED"), history);
+        Assert.Null(await service.ConvertCopyAsync(originalPath, ".webp", CancellationToken.None));
+        var entry = history.Load().Single(e => e.Outcome == ConversionOutcome.Succeeded);
+        Assert.True(entry.KeptOriginal);
+
+        var error = await service.UndoAsync(entry, CancellationToken.None);
+
+        Assert.Null(error);
+        Assert.True(File.Exists(originalPath));
+        Assert.Equal("ORIGINAL", File.ReadAllText(originalPath));
+        Assert.False(File.Exists(entry.NewPath));
+        Assert.Contains(history.Load(), e => e.Outcome == ConversionOutcome.Undone);
+    }
+
+    [Fact]
     public async Task ConvertInPlaceAsync_ReplacesFileWithConvertedContent()
     {
         var oldPath = CreateFile("photo.jpg", "ORIGINAL");
@@ -347,8 +455,8 @@ public sealed class ConversionServiceTests : IDisposable
         Assert.Contains(history.Load(), e => e.Outcome == ConversionOutcome.Canceled);
     }
 
-    private static ConversionService MakeService(IConverter converter, ConversionHistoryStore? history = null) =>
-        new([converter], new SelfChangeLedger(), NullConversionReporter.Instance, TimeSpan.FromMilliseconds(500), history);
+    private static ConversionService MakeService(IConverter converter, ConversionHistoryStore? history = null, BackupStore? backups = null) =>
+        new([converter], new SelfChangeLedger(), NullConversionReporter.Instance, TimeSpan.FromMilliseconds(500), history, backups);
 
     private sealed class FakeConverter : IConverter
     {

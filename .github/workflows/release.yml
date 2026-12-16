@@ -39,8 +39,20 @@ jobs:
             Set-Content -Path notes.md -Value $message.Trim() -Encoding utf8
           }
           Get-Content notes.md
+      - name: Compute SHA-256 checksums
+        shell: pwsh
+        run: |
+          # Interim integrity measure until the installer is code-signed:
+          # every release ships a checksums.txt next to the binaries.
+          Get-ChildItem dist/ReType-Setup-*.exe | ForEach-Object {
+            $hash = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$hash  $($_.Name)"
+          } | Set-Content -Path dist/checksums.txt -Encoding ascii
+          Get-Content dist/checksums.txt
       - uses: softprops/action-gh-release@v2
         with:
-          files: dist/ReType-Setup-*.exe
+          files: |
+            dist/ReType-Setup-*.exe
+            dist/checksums.txt
           fail_on_unmatched_files: true
           body_path: notes.md

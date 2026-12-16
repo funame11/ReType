@@ -1,3 +1,5 @@
+using ReType.Core.Logging;
+
 namespace ReType.Core;
 
 /// <summary>Raised by converters when a conversion cannot be performed; the message is shown to the user.</summary>
@@ -23,19 +25,25 @@ public sealed class ConversionService
     private readonly IConversionReporter _reporter;
     private readonly TimeSpan _fileReadyTimeout;
     private readonly ConversionHistoryStore? _history;
+    private readonly BackupStore? _backups;
+    private readonly FileLogger? _logger;
 
     public ConversionService(
         IReadOnlyList<IConverter> converters,
         SelfChangeLedger ledger,
         IConversionReporter reporter,
         TimeSpan? fileReadyTimeout = null,
-        ConversionHistoryStore? history = null)
+        ConversionHistoryStore? history = null,
+        BackupStore? backups = null,
+        FileLogger? logger = null)
     {
         _converters = converters;
         _ledger = ledger;
         _reporter = reporter;
         _fileReadyTimeout = fileReadyTimeout ?? TimeSpan.FromSeconds(5);
         _history = history;
+        _backups = backups;
+        _logger = logger;
     }
 
     /// <summary>
@@ -55,6 +63,7 @@ public sealed class ConversionService
             var rolledBack = RestoreOriginalName(decision);
             _reporter.ConversionUnsupported(decision);
             Record(decision, ConversionOutcome.Unsupported);
+            _logger?.Warn($"Unsupported rename {decision.OldPath} -> {decision.NewPath} (rolled back: {rolledBack})");
             if (!rolledBack)
             {
                 _reporter.ConversionFailed(decision, "拡張子をもとに戻せませんでした", false);
@@ -70,6 +79,7 @@ public sealed class ConversionService
             var rolledBack = RestoreOriginalName(decision);
             _reporter.ConversionFailed(decision, "この変換に対応したコンバーターが登録されていません", rolledBack);
             Record(decision, ConversionOutcome.Failed, "コンバーターが登録されていません");
+            _logger?.Error($"No converter for {decision.FromExtension} -> {decision.ToExtension}: {decision.NewPath}");
             return false;
         }
 
@@ -82,6 +92,7 @@ public sealed class ConversionService
             var rolledBack = RestoreOriginalName(decision);
             _reporter.ConversionFailed(decision, reason, rolledBack);
             Record(decision, ConversionOutcome.Failed, reason);
+            _logger?.Error($"File not ready ({readiness}): {target} (rolled back: {rolledBack})");
             return false;
         }
 
@@ -107,12 +118,21 @@ public sealed class ConversionService
             await converter.ConvertAsync(target, decision.FromExtension, decision.ToExtension, tempPath, progress, cancellationToken);
 
             // Swap the renamed (still old-format) file for the real converted content.
+            // The renamed file still holds the original bytes: keep it in the backup
+            // store so Undo can restore them bit-identically instead of re-encoding.
             _ledger.Record(target);
             _ledger.Record(tempPath);
-            File.Delete(target);
+            var backupPath = _backups?.CreateBackup(target);
+            if (backupPath is null)
+            {
+                File.Delete(target);
+            }
+
             File.Move(tempPath, target);
             _reporter.ConversionSucceeded(decision, target);
-            Record(decision, ConversionOutcome.Succeeded);
+            Record(decision, ConversionOutcome.Succeeded, backupPath: backupPath);
+            _logger?.Info($"Converted {decision.OldPath} -> {target}" +
+                (backupPath is null ? string.Empty : $" (backup: {backupPath})"));
         }
         catch (OperationCanceledException)
         {
@@ -121,10 +141,12 @@ public sealed class ConversionService
         catch (ConversionFailedException ex)
         {
             failureReason = ex.Message;
+            _logger?.Error($"Conversion failed: {target}", ex);
         }
         catch (Exception ex)
         {
             failureReason = ex.Message;
+            _logger?.Error($"Unexpected conversion error: {target}", ex);
         }
         finally
         {
@@ -136,6 +158,7 @@ public sealed class ConversionService
             var rolledBack = RestoreOriginalName(decision);
             _reporter.ConversionCanceled(decision, rolledBack);
             Record(decision, ConversionOutcome.Canceled, "ユーザーによりキャンセルされました");
+            _logger?.Info($"Conversion canceled: {target} (rolled back: {rolledBack})");
             return false;
         }
 
@@ -144,6 +167,7 @@ public sealed class ConversionService
             var rolledBack = RestoreOriginalName(decision);
             _reporter.ConversionFailed(decision, failureReason, rolledBack);
             Record(decision, ConversionOutcome.Failed, failureReason);
+            _logger?.Error($"Conversion failed: {target}: {failureReason} (rolled back: {rolledBack})");
             return false;
         }
 
@@ -252,7 +276,9 @@ public sealed class ConversionService
             _ledger.Record(outputPath);
             File.Move(tempPath, outputPath);
             _reporter.ConversionSucceeded(decision, outputPath);
-            Record(decision, ConversionOutcome.Succeeded);
+            // The original stays in place: mark the entry so Undo only removes the copy.
+            Record(decision, ConversionOutcome.Succeeded, keptOriginal: true);
+            _logger?.Info($"Converted (copy) {path} -> {outputPath}");
             return null;
         }
         catch (OperationCanceledException)
@@ -280,10 +306,11 @@ public sealed class ConversionService
     }
 
     /// <summary>
-    /// Undoes a successful conversion: converts the current content back to
-    /// the original format and restores the original name. Returns null on
-    /// success, otherwise a user-facing reason. Lossy formats re-encode, so
-    /// the restored content is equivalent but not bit-identical.
+    /// Undoes a successful conversion. When the pre-conversion original was kept
+    /// (backup store), it is restored bit-identically; copy conversions simply
+    /// remove the generated copy. Legacy entries without a backup fall back to
+    /// re-encoding, which degrades lossy formats. Returns null on success,
+    /// otherwise a user-facing reason.
     /// </summary>
     public async Task<string?> UndoAsync(ConversionEntry entry, CancellationToken cancellationToken)
     {
@@ -292,7 +319,30 @@ public sealed class ConversionService
             return "この項目は元に戻せません";
         }
 
-        if (!File.Exists(entry.NewPath))
+        if (entry.KeptOriginal)
+        {
+            // Copy conversion: the original was never touched, so undo only removes the copy.
+            if (!File.Exists(entry.NewPath))
+            {
+                return $"ファイルが見つかりません: {Path.GetFileName(entry.NewPath)}";
+            }
+
+            try
+            {
+                _ledger.Record(entry.NewPath);
+                File.Delete(entry.NewPath);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                return ex.Message;
+            }
+
+            _history?.Add(entry with { Timestamp = DateTimeOffset.Now, Outcome = ConversionOutcome.Undone, Reason = null });
+            _logger?.Info($"Undo: removed copy {entry.NewPath}");
+            return null;
+        }
+
+        if (!File.Exists(entry.NewPath) && !BackupAvailable(entry))
         {
             return $"ファイルが見つかりません: {Path.GetFileName(entry.NewPath)}";
         }
@@ -300,6 +350,30 @@ public sealed class ConversionService
         if (File.Exists(entry.OldPath))
         {
             return $"元の名前のファイルが既に存在します: {Path.GetFileName(entry.OldPath)}";
+        }
+
+        if (BackupAvailable(entry))
+        {
+            // Lossless restore: the kept original goes back in place, no re-encode.
+            try
+            {
+                _ledger.Record(entry.NewPath);
+                _ledger.Record(entry.OldPath);
+                if (File.Exists(entry.NewPath))
+                {
+                    File.Delete(entry.NewPath);
+                }
+
+                File.Move(entry.BackupPath!, entry.OldPath);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                return ex.Message;
+            }
+
+            _history?.Add(entry with { Timestamp = DateTimeOffset.Now, Outcome = ConversionOutcome.Undone, Reason = null });
+            _logger?.Info($"Undo: restored {entry.OldPath} from backup {entry.BackupPath}");
+            return null;
         }
 
         var converter = _converters.FirstOrDefault(c => c.CanConvert(entry.ToExtension, entry.FromExtension));
@@ -335,10 +409,15 @@ public sealed class ConversionService
         }
 
         _history?.Add(entry with { Timestamp = DateTimeOffset.Now, Outcome = ConversionOutcome.Undone, Reason = null });
+        _logger?.Info($"Undo (re-encoded): {entry.NewPath} -> {entry.OldPath}");
         return null;
     }
 
-    private void Record(RenameDecision decision, ConversionOutcome outcome, string? reason = null) =>
+    private static bool BackupAvailable(ConversionEntry entry) =>
+        entry.BackupPath is not null && File.Exists(entry.BackupPath);
+
+    private void Record(RenameDecision decision, ConversionOutcome outcome, string? reason = null,
+        string? backupPath = null, bool keptOriginal = false) =>
         _history?.Add(new ConversionEntry(
             DateTimeOffset.Now,
             decision.OldPath,
@@ -346,7 +425,9 @@ public sealed class ConversionService
             decision.FromExtension,
             decision.ToExtension,
             outcome,
-            reason));
+            reason,
+            backupPath,
+            keptOriginal));
 
     /// <summary>Renames the file back to its original name. Returns false when that fails.</summary>
     private bool RestoreOriginalName(RenameDecision decision)

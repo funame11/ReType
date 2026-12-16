@@ -1,4 +1,4 @@
-; ReType installer (Inno Setup 6). Build with scripts/build-installer.ps1
+﻿; ReType installer (Inno Setup 6). Build with scripts/build-installer.ps1
 #define MyAppName "ReType"
 #ifndef MyAppVersion
   ; placeholder - build-installer.ps1 overrides via /DMyAppVersion from the git tag.
@@ -30,6 +30,7 @@ CloseApplications=yes
 
 [Tasks]
 Name: "autostart"; Description: "Windows の起動時に ReType を自動的に開始する"
+Name: "contextmenu"; Description: "エクスプローラーの右クリックメニューに「ReType で変換」を追加する"
 Name: "desktopicon"; Description: "デスクトップにショートカットを作成する"; Flags: unchecked
 
 [Files]
@@ -42,6 +43,77 @@ Name: "{userdesktop}\{#MyAppName}"; Filename: "{app}\ReType.exe"; Tasks: desktop
 [Registry]
 Root: HKA; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; \
     ValueName: "ReType"; ValueData: """{app}\ReType.exe"""; Tasks: autostart; Flags: uninsdeletevalue
+
+[Code]
+// Explorer context menu: one "ReType で変換" entry per supported extension,
+// converting to the category's default target via ReType.Cli (original kept).
+// Written under HKCU\Software\Classes\SystemFileAssociations (per-user, no admin).
+
+function ContextMenuTarget(Ext: string): string;
+begin
+  if (Ext = '.jpg') or (Ext = '.jpeg') or (Ext = '.png') or (Ext = '.webp') or
+     (Ext = '.bmp') or (Ext = '.gif') or (Ext = '.tif') or (Ext = '.tiff') then
+    Result := '.webp'
+  else if (Ext = '.mp4') or (Ext = '.mkv') or (Ext = '.mov') or (Ext = '.webm') or
+          (Ext = '.avi') or (Ext = '.ts') then
+    Result := '.mp4'
+  else if (Ext = '.mp3') or (Ext = '.wav') or (Ext = '.flac') or (Ext = '.m4a') or
+          (Ext = '.aac') or (Ext = '.ogg') or (Ext = '.opus') or (Ext = '.wma') then
+    Result := '.mp3'
+  else if (Ext = '.md') or (Ext = '.html') or (Ext = '.htm') or (Ext = '.txt') or
+          (Ext = '.docx') or (Ext = '.epub') or (Ext = '.rst') or (Ext = '.rtf') then
+    Result := '.docx'
+  else
+    Result := '';
+end;
+
+function ContextMenuExts: array of string;
+begin
+  Result := ['.jpg', '.jpeg', '.png', '.webp', '.bmp', '.gif', '.tif', '.tiff',
+             '.mp4', '.mkv', '.mov', '.webm', '.avi', '.ts',
+             '.mp3', '.wav', '.flac', '.m4a', '.aac', '.ogg', '.opus', '.wma',
+             '.md', '.html', '.htm', '.txt', '.docx', '.epub', '.rst', '.rtf'];
+end;
+
+procedure RegisterContextMenu;
+var
+  Exts: array of string;
+  I: Integer;
+  Ext, Target: string;
+begin
+  Exts := ContextMenuExts;
+  for I := 0 to High(Exts) do
+  begin
+    Ext := Exts[I];
+    Target := ContextMenuTarget(Ext);
+    // Skip extensions whose default target is themselves (no real conversion).
+    if (Target <> '') and (Target <> Ext) then
+    begin
+      RegWriteConst(HKCU, 'Software\Classes\SystemFileAssociations\' + Ext + '\shell\ReTypeConvert', '', 'sz',
+        'ReType で変換 (' + Target + ' に)');
+      RegWriteConst(HKCU, 'Software\Classes\SystemFileAssociations\' + Ext + '\shell\ReTypeConvert\command', '', 'sz',
+        '"""' + ExpandConstant('{app}') + '\ReType.Cli.exe"" convert "%1" ' + Target);
+    end;
+  end;
+end;
+
+procedure UnregisterContextMenu;
+var
+  Exts: array of string;
+  I: Integer;
+begin
+  Exts := ContextMenuExts;
+  for I := 0 to High(Exts) do
+    RegDeleteKeyAndSubkeys(HKCU, 'Software\Classes\SystemFileAssociations\' + Exts[I] + '\shell\ReTypeConvert');
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if (CurStep = ssInstall) and WizardIsTaskSelected('contextmenu') then
+    RegisterContextMenu
+  else if CurStep = ssUninstall then
+    UnregisterContextMenu;
+end;
 
 [Run]
 Filename: "{app}\ReType.exe"; Description: "ReType を起動する"; Flags: nowait postinstall skipifsilent

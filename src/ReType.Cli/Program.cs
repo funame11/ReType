@@ -1,6 +1,7 @@
 ﻿using System.Diagnostics;
 using ReType.Converters;
 using ReType.Core;
+using ReType.Core.Logging;
 using ReType.Core.Settings;
 using ReType.Core.Updates;
 
@@ -10,6 +11,11 @@ internal static class Program
 {
     private static async Task<int> Main(string[] args)
     {
+        // The CLI shares the tray app's log file, so context-menu conversions
+        // show up in the same diagnostics stream.
+        AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+            Log.Error("Unhandled CLI exception", e.ExceptionObject as Exception);
+
         if (args.Length == 0)
         {
             PrintUsage();
@@ -75,15 +81,18 @@ internal static class Program
         }
 
         var outputPath = Path.ChangeExtension(inputPath, null) + toExt;
+        Log.Info($"CLI convert: {inputPath} -> {outputPath}");
         try
         {
             await converter.ConvertAsync(inputPath, fromExt, toExt, outputPath, CancellationToken.None);
             Console.WriteLine($"Converted: {inputPath} -> {outputPath}");
+            Log.Info($"CLI convert succeeded: {outputPath}");
             return 0;
         }
         catch (Exception ex) when (ex is ConversionFailedException or TimeoutException)
         {
             Console.Error.WriteLine($"Conversion failed: {ex.Message}");
+            Log.Error($"CLI convert failed: {inputPath} -> {outputPath}: {ex.Message}", ex);
             return 2;
         }
     }
@@ -106,7 +115,9 @@ internal static class Program
         };
 
         var ledger = new SelfChangeLedger();
-        var service = new ConversionService(CreateConverters(), ledger, new ConsoleReporter());
+        var backups = new BackupStore();
+        backups.Prune();
+        var service = new ConversionService(CreateConverters(), ledger, new ConsoleReporter(), null, null, backups, Log.Instance);
         await using var queue = new ConversionQueue((decision, ct) => service.ProcessRenameAsync(decision, ct));
         var detector = new RenameDetector();
 
@@ -114,6 +125,7 @@ internal static class Program
         watcher.ExternalRenameDetected += (oldPath, newPath) => queue.Enqueue(detector.Detect(oldPath, newPath));
         watcher.Watch(folders, settings.IncludeSubdirectories);
 
+        Log.Info($"CLI watch started: {string.Join(", ", folders)}");
         Console.WriteLine("Watching (Ctrl+C to stop):");
         foreach (var folder in folders)
         {
@@ -128,6 +140,7 @@ internal static class Program
         {
         }
 
+        Log.Info("CLI watch stopped");
         return 0;
     }
 

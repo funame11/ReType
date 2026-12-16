@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using ReType.Converters;
 using ReType.Core;
+using ReType.Core.Logging;
 using ReType.Core.Settings;
 using ReType.Core.Updates;
 
@@ -16,6 +17,8 @@ public sealed class TrayContext : ApplicationContext
     private readonly SelfChangeLedger _ledger = new();
     private readonly RenameDetector _detector = new();
     private readonly UpdateChecker _updateChecker = new();
+    private readonly BackupStore _backups = new();
+    private readonly FileLogger _logger = new();
     // Captured lazily on the UI thread: the WinForms sync context is only
     // installed once the message loop starts, i.e. after this constructor runs.
     private SynchronizationContext? _syncContext;
@@ -35,6 +38,11 @@ public sealed class TrayContext : ApplicationContext
 
     public TrayContext()
     {
+        Log.Instance = _logger;
+        _logger.Info($"ReType {CurrentVersion} starting");
+        _backups.Prune();
+        _logger.PruneOldLogs();
+
         _settings = _settingsService.Load();
 
         _normalIcon = LoadTrayIcon();
@@ -77,6 +85,7 @@ public sealed class TrayContext : ApplicationContext
         menu.Items.Add(_pauseMenuItem);
 
         menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add("ログを開く", null, (_, _) => OpenLogFolder());
         menu.Items.Add("終了", null, (_, _) => ExitThread());
         _notifyIcon.ContextMenuStrip = menu;
         _notifyIcon.Click += (_, e) =>
@@ -121,6 +130,20 @@ public sealed class TrayContext : ApplicationContext
         }
         catch
         {
+        }
+    }
+
+    /// <summary>Opens the log folder in Explorer, creating it when missing.</summary>
+    private void OpenLogFolder()
+    {
+        try
+        {
+            System.IO.Directory.CreateDirectory(_logger.DirectoryPath);
+            Process.Start(new ProcessStartInfo("explorer.exe", _logger.DirectoryPath) { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            _logger.Error("Failed to open the log folder", ex);
         }
     }
 
@@ -391,7 +414,7 @@ public sealed class TrayContext : ApplicationContext
 
         var reporter = new BalloonReporter(_notifyIcon, () => IdleIconText, () => _settings.ShowSuccessNotifications);
         _reporter = reporter;
-        var service = new ConversionService(CreateConverters(_settings), _ledger, reporter, null, _history);
+        var service = new ConversionService(CreateConverters(_settings), _ledger, reporter, null, _history, _backups, _logger);
         _service = service;
         _queue = new ConversionQueue((decision, ct) => service.ProcessRenameAsync(decision, ct));
         _queue.CurrentJobChanged += OnCurrentJobChanged;
@@ -506,6 +529,7 @@ public sealed class TrayContext : ApplicationContext
     {
         if (disposing)
         {
+            _logger.Info("ReType exiting");
             _notifyIcon.Dispose();
             _watcher?.Dispose();
             _queue?.DisposeAsync().AsTask().GetAwaiter().GetResult();

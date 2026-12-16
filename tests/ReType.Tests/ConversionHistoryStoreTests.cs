@@ -70,4 +70,28 @@ public class ConversionHistoryStoreTests : IDisposable
         _store.Clear();
         Assert.Empty(_store.Load());
     }
+
+    [Fact]
+    public void Add_RoundTripsBackupAndKeptOriginalFields()
+    {
+        _store.Add(Entry(1) with { BackupPath = @"C:\t\backup.bak", KeptOriginal = true });
+
+        var loaded = _store.Load().Single();
+        Assert.Equal(@"C:\t\backup.bak", loaded.BackupPath);
+        Assert.True(loaded.KeptOriginal);
+    }
+
+    [Fact]
+    public void Load_EntriesWithoutBackupFields_StillDeserialize()
+    {
+        // History written by older versions has no BackupPath/KeptOriginal.
+        File.WriteAllText(_path, """
+            [{"Timestamp":"2026-01-01T00:00:00+00:00","OldPath":"C:\\t\\a.jpg","NewPath":"C:\\t\\a.webp",
+              "FromExtension":".jpg","ToExtension":".webp","Outcome":"Succeeded"}]
+            """);
+
+        var loaded = _store.Load().Single();
+        Assert.Null(loaded.BackupPath);
+        Assert.False(loaded.KeptOriginal);
+    }
 }
