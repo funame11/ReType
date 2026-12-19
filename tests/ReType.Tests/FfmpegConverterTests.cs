@@ -146,6 +146,86 @@ public sealed class FfmpegConverterTests : IDisposable
     }
 
     [Fact]
+    public async Task Mp4ToAsf_RemuxesLosslessly()
+    {
+        if (Ffmpeg is null)
+        {
+            return;
+        }
+
+        var mp4 = await CreateSampleMp4Async();
+        var asf = Path.Combine(_dir, "sample.asf");
+
+        await _converter.ConvertAsync(mp4, ".mp4", ".asf", asf, CancellationToken.None);
+
+        var bytes = await File.ReadAllBytesAsync(asf);
+        // ASF files start with the ASF GUID header (30 26 B2 75 ...).
+        Assert.True(bytes.Length > 4 &&
+            bytes[0] == 0x30 && bytes[1] == 0x26 && bytes[2] == 0xB2 && bytes[3] == 0x75,
+            "output is not an ASF container");
+    }
+
+    [Fact]
+    public async Task Mp4ToF4v_RemuxesLosslessly()
+    {
+        if (Ffmpeg is null)
+        {
+            return;
+        }
+
+        var mp4 = await CreateSampleMp4Async();
+        var f4v = Path.Combine(_dir, "sample.f4v");
+
+        await _converter.ConvertAsync(mp4, ".mp4", ".f4v", f4v, CancellationToken.None);
+
+        var bytes = await File.ReadAllBytesAsync(f4v);
+        // F4V is ISO base media: an "ftyp" box starts at offset 4.
+        Assert.True(bytes.Length > 8 &&
+            bytes[4] == (byte)'f' && bytes[5] == (byte)'t' && bytes[6] == (byte)'y' && bytes[7] == (byte)'p',
+            "output is not an ISO base media (ftyp) container");
+    }
+
+    [Fact]
+    public async Task Mp4To3g2_RemuxesLosslessly()
+    {
+        if (Ffmpeg is null)
+        {
+            return;
+        }
+
+        var mp4 = await CreateSampleMp4Async();
+        var t3g2 = Path.Combine(_dir, "sample.3g2");
+
+        await _converter.ConvertAsync(mp4, ".mp4", ".3g2", t3g2, CancellationToken.None);
+
+        var bytes = await File.ReadAllBytesAsync(t3g2);
+        // 3G2 is ISO base media: an "ftyp" box starts at offset 4.
+        Assert.True(bytes.Length > 8 &&
+            bytes[4] == (byte)'f' && bytes[5] == (byte)'t' && bytes[6] == (byte)'y' && bytes[7] == (byte)'p',
+            "output is not an ISO base media (ftyp) container");
+    }
+
+    [Fact]
+    public async Task Mp4ToNut_RemuxesLosslessly()
+    {
+        if (Ffmpeg is null)
+        {
+            return;
+        }
+
+        var mp4 = await CreateSampleMp4Async();
+        var nut = Path.Combine(_dir, "sample.nut");
+
+        await _converter.ConvertAsync(mp4, ".mp4", ".nut", nut, CancellationToken.None);
+
+        var bytes = await File.ReadAllBytesAsync(nut);
+        // NUT files start with the "nut" magic.
+        Assert.True(bytes.Length > 4 &&
+            bytes[0] == (byte)'n' && bytes[1] == (byte)'u' && bytes[2] == (byte)'t',
+            "output is not a NUT container");
+    }
+
+    [Fact]
     public async Task WavToMka_ProducesMatroskaAudio()
     {
         if (Ffmpeg is null)
@@ -164,6 +244,95 @@ public sealed class FfmpegConverterTests : IDisposable
         Assert.True(bytes.Length > 4 &&
             bytes[0] == 0x1A && bytes[1] == 0x45 && bytes[2] == 0xDF && bytes[3] == 0xA3,
             "output is not a Matroska container");
+    }
+
+    [Fact]
+    public async Task WavToM4b_ProducesIsoAudio()
+    {
+        if (Ffmpeg is null)
+        {
+            return;
+        }
+
+        var wav = Path.Combine(_dir, "tone.wav");
+        var m4b = Path.Combine(_dir, "tone.m4b");
+        await File.WriteAllBytesAsync(wav, BuildSilentWav(TimeSpan.FromMilliseconds(200)));
+
+        await _converter.ConvertAsync(wav, ".wav", ".m4b", m4b, CancellationToken.None);
+
+        var bytes = await File.ReadAllBytesAsync(m4b);
+        // M4B is ISO base media: an "ftyp" box starts at offset 4.
+        Assert.True(bytes.Length > 8 &&
+            bytes[4] == (byte)'f' && bytes[5] == (byte)'t' && bytes[6] == (byte)'y' && bytes[7] == (byte)'p',
+            "output is not an ISO base media container");
+    }
+
+    [Fact]
+    public async Task WavToCaf_ProducesCaf()
+    {
+        if (Ffmpeg is null)
+        {
+            return;
+        }
+
+        var wav = Path.Combine(_dir, "tone.wav");
+        var caf = Path.Combine(_dir, "tone.caf");
+        await File.WriteAllBytesAsync(wav, BuildSilentWav(TimeSpan.FromMilliseconds(200)));
+
+        await _converter.ConvertAsync(wav, ".wav", ".caf", caf, CancellationToken.None);
+
+        var bytes = await File.ReadAllBytesAsync(caf);
+        // CAF files start with the "caff" magic.
+        Assert.True(bytes.Length > 4 &&
+            bytes[0] == (byte)'c' && bytes[1] == (byte)'a' && bytes[2] == (byte)'f' && bytes[3] == (byte)'f',
+            "output is not a CAF container");
+    }
+
+    [Fact]
+    public async Task WavToAu_ProducesSnd()
+    {
+        if (Ffmpeg is null)
+        {
+            return;
+        }
+
+        var wav = Path.Combine(_dir, "tone.wav");
+        var au = Path.Combine(_dir, "tone.au");
+        await File.WriteAllBytesAsync(wav, BuildSilentWav(TimeSpan.FromMilliseconds(200)));
+
+        await _converter.ConvertAsync(wav, ".wav", ".au", au, CancellationToken.None);
+
+        var bytes = await File.ReadAllBytesAsync(au);
+        // NeXT/Sun .au files start with the ".snd" magic.
+        Assert.True(bytes.Length > 4 &&
+            bytes[0] == (byte)'.' && bytes[1] == (byte)'s' && bytes[2] == (byte)'n' && bytes[3] == (byte)'d',
+            "output is not a .snd container");
+    }
+
+    [Fact]
+    public async Task WavToOga_EncodesVorbis()
+    {
+        if (Ffmpeg is null)
+        {
+            return;
+        }
+
+        var wav = Path.Combine(_dir, "tone.wav");
+        var oga = Path.Combine(_dir, "tone.oga");
+        await File.WriteAllBytesAsync(wav, BuildSilentWav(TimeSpan.FromMilliseconds(200)));
+
+        await _converter.ConvertAsync(wav, ".wav", ".oga", oga, CancellationToken.None);
+
+        var bytes = await File.ReadAllBytesAsync(oga);
+        Assert.True(bytes.Length > 4 &&
+            bytes[0] == (byte)'O' && bytes[1] == (byte)'g' && bytes[2] == (byte)'g' && bytes[3] == (byte)'S',
+            "output is not an Ogg container");
+
+        // The Ogg muxer defaults to FLAC for .oga; the converter must select Vorbis.
+        // The first packet of a Vorbis stream starts with the identification header
+        // (01 'v' 'o' 'r' 'b' 'i' 's'), which appears right after the page header.
+        var head = System.Text.Encoding.Latin1.GetString(bytes, 0, Math.Min(64, bytes.Length));
+        Assert.Contains("vorbis", head);
     }
 
     [Fact]

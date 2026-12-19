@@ -73,7 +73,7 @@ public sealed class FfmpegConverter : IConverter
         }
 
         var audio = await ToolRunner.RunAsync(
-            ffmpeg, Args(inputPath, outputPath) + progressArgs, EncodeTimeout, cancellationToken, progressLines);
+            ffmpeg, Args(inputPath, outputPath, AudioEncodeArgs(toExt)) + progressArgs, EncodeTimeout, cancellationToken, progressLines);
         if (audio.ExitCode != 0)
         {
             throw new ConversionFailedException(DescribeFailure(audio.StandardError));
@@ -174,6 +174,18 @@ public sealed class FfmpegConverter : IConverter
         ".mpg" or ".mpeg" => "-c:v mpeg2video -c:a mp2",
         ".ogv" => "-c:v libtheora -c:a libvorbis",
         _ => "-c:v libx264 -preset veryfast -crf 23 -c:a aac",
+    };
+
+    /// <summary>
+    /// Audio encode profile per target container. Most containers accept ffmpeg's
+    /// default audio encoder; Ogg muxes default to FLAC, which is non-standard for
+    /// audio-only .oga, so Vorbis is selected explicitly. Verified against the
+    /// bundled ffmpeg build.
+    /// </summary>
+    private static string AudioEncodeArgs(string toExt) => toExt.ToLowerInvariant() switch
+    {
+        ".oga" => "-c:a libvorbis",
+        _ => string.Empty,
     };
 
     private static string DescribeFailure(string stderr)

@@ -58,16 +58,22 @@ begin
   else if (Ext = '.mp4') or (Ext = '.m4v') or (Ext = '.mkv') or (Ext = '.mov') or
           (Ext = '.webm') or (Ext = '.avi') or (Ext = '.ts') or (Ext = '.m2ts') or
           (Ext = '.mts') or (Ext = '.mpg') or (Ext = '.mpeg') or (Ext = '.wmv') or
-          (Ext = '.flv') or (Ext = '.3gp') or (Ext = '.ogv') then
+          (Ext = '.flv') or (Ext = '.3gp') or (Ext = '.ogv') or (Ext = '.asf') or
+          (Ext = '.f4v') or (Ext = '.3g2') or (Ext = '.nut') then
     Result := '.mp4'
   else if (Ext = '.mp3') or (Ext = '.wav') or (Ext = '.flac') or (Ext = '.m4a') or
           (Ext = '.aac') or (Ext = '.ogg') or (Ext = '.opus') or (Ext = '.wma') or
-          (Ext = '.mka') or (Ext = '.ac3') or (Ext = '.aif') or (Ext = '.aiff') then
+          (Ext = '.mka') or (Ext = '.ac3') or (Ext = '.aif') or (Ext = '.aiff') or
+          (Ext = '.m4b') or (Ext = '.caf') or (Ext = '.au') or (Ext = '.oga') then
     Result := '.mp3'
   else if (Ext = '.md') or (Ext = '.markdown') or (Ext = '.mdown') or (Ext = '.mkd') or
-          (Ext = '.html') or (Ext = '.htm') or (Ext = '.txt') or (Ext = '.docx') or
-          (Ext = '.odt') or (Ext = '.epub') or (Ext = '.rst') or (Ext = '.rtf') or
-          (Ext = '.tex') or (Ext = '.latex') or (Ext = '.ipynb') then
+          (Ext = '.mdwn') or (Ext = '.html') or (Ext = '.htm') or (Ext = '.txt') or
+          (Ext = '.text') or (Ext = '.docx') or (Ext = '.odt') or (Ext = '.fodt') or
+          (Ext = '.epub') or (Ext = '.pptx') or (Ext = '.rst') or (Ext = '.rtf') or
+          (Ext = '.tex') or (Ext = '.latex') or (Ext = '.ipynb') or (Ext = '.asciidoc') or
+          (Ext = '.adoc') or (Ext = '.dokuwiki') or (Ext = '.opml') or (Ext = '.textile') or
+          (Ext = '.org') or (Ext = '.t2t') or (Ext = '.wiki') or (Ext = '.dj') or
+          (Ext = '.typ') then
     Result := '.docx'
   else
     Result := '';
@@ -77,11 +83,12 @@ function ContextMenuExts: array of string;
 begin
   Result := ['.jpg', '.jpeg', '.jfif', '.png', '.webp', '.bmp', '.gif', '.tif', '.tiff',
              '.mp4', '.m4v', '.mkv', '.mov', '.webm', '.avi', '.ts', '.m2ts', '.mts',
-             '.mpg', '.mpeg', '.wmv', '.flv', '.3gp', '.ogv',
+             '.mpg', '.mpeg', '.wmv', '.flv', '.3gp', '.ogv', '.asf', '.f4v', '.3g2', '.nut',
              '.mp3', '.wav', '.flac', '.m4a', '.aac', '.ogg', '.opus', '.wma',
-             '.mka', '.ac3', '.aif', '.aiff',
-             '.md', '.markdown', '.mdown', '.mkd', '.html', '.htm', '.txt', '.docx',
-             '.odt', '.epub', '.rst', '.rtf', '.tex', '.latex', '.ipynb'];
+             '.mka', '.ac3', '.aif', '.aiff', '.m4b', '.caf', '.au', '.oga',
+             '.md', '.markdown', '.mdown', '.mkd', '.mdwn', '.html', '.htm', '.txt', '.text',
+             '.docx', '.odt', '.fodt', '.epub', '.pptx', '.rst', '.rtf', '.tex', '.latex', '.ipynb',
+             '.asciidoc', '.adoc', '.dokuwiki', '.opml', '.textile', '.org', '.t2t', '.wiki', '.dj', '.typ'];
 end;
 
 procedure RegisterContextMenu;

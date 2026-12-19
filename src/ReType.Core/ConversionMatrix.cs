@@ -21,15 +21,18 @@ public static class ConversionMatrix
 
     public static readonly IReadOnlyList<string> VideoFormats =
         [".mp4", ".m4v", ".mkv", ".mov", ".webm", ".avi", ".ts", ".m2ts", ".mts",
-         ".mpg", ".mpeg", ".wmv", ".flv", ".3gp", ".ogv"];
+         ".mpg", ".mpeg", ".wmv", ".flv", ".3gp", ".ogv",
+         ".asf", ".f4v", ".3g2", ".nut"];
 
     public static readonly IReadOnlyList<string> AudioFormats =
         [".mp3", ".wav", ".flac", ".m4a", ".aac", ".ogg", ".opus", ".wma",
-         ".mka", ".ac3", ".aif", ".aiff"];
+         ".mka", ".ac3", ".aif", ".aiff",
+         ".m4b", ".caf", ".au", ".oga"];
 
     public static readonly IReadOnlyList<string> DocumentFormats =
-        [".md", ".markdown", ".mdown", ".mkd", ".html", ".htm", ".txt", ".docx",
-         ".odt", ".epub", ".rst", ".rtf", ".tex", ".latex", ".ipynb"];
+        [".md", ".markdown", ".mdown", ".mkd", ".mdwn", ".html", ".htm", ".txt", ".text",
+         ".docx", ".odt", ".fodt", ".epub", ".pptx", ".rst", ".rtf", ".tex", ".latex", ".ipynb",
+         ".asciidoc", ".adoc", ".dokuwiki", ".opml", ".textile", ".org", ".t2t", ".wiki", ".dj", ".typ"];
 
     /// <summary>Extension groups that denote the same format; renaming between them needs no conversion.</summary>
     private static readonly string[][] SameFormatGroups =
@@ -37,7 +40,8 @@ public static class ConversionMatrix
         [".jpg", ".jpeg", ".jfif"],
         [".tif", ".tiff"],
         [".htm", ".html"],
-        [".md", ".markdown", ".mdown", ".mkd"],
+        [".md", ".markdown", ".mdown", ".mkd", ".mdwn"],
+        [".asciidoc", ".adoc"],
         [".tex", ".latex"],
         [".ts", ".m2ts", ".mts"],
         [".mpg", ".mpeg"],

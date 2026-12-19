@@ -148,6 +148,227 @@ public sealed class PandocConverterTests : IDisposable
     }
 
     [Fact]
+    public async Task MdToWiki_ProducesMediaWikiSource()
+    {
+        if (ToolRunner.Locate("pandoc.exe") is null)
+        {
+            return;
+        }
+
+        var md = Path.Combine(_dir, "doc.md");
+        var wiki = Path.Combine(_dir, "doc.wiki");
+        await File.WriteAllTextAsync(md, SampleMarkdown);
+
+        await _converter.ConvertAsync(md, ".md", ".wiki", wiki, CancellationToken.None);
+
+        var content = await File.ReadAllTextAsync(wiki);
+        Assert.Contains("= Title", content);      // MediaWiki level-1 heading
+        Assert.Contains("'''world'''", content);  // MediaWiki bold
+    }
+
+    [Fact]
+    public async Task MdToDj_ProducesDjotSource()
+    {
+        if (ToolRunner.Locate("pandoc.exe") is null)
+        {
+            return;
+        }
+
+        var md = Path.Combine(_dir, "doc.md");
+        var dj = Path.Combine(_dir, "doc.dj");
+        await File.WriteAllTextAsync(md, SampleMarkdown);
+
+        await _converter.ConvertAsync(md, ".md", ".dj", dj, CancellationToken.None);
+
+        var content = await File.ReadAllTextAsync(dj);
+        Assert.Contains("# Title", content);
+        Assert.Contains("*world*", content);
+    }
+
+    [Fact]
+    public async Task MdToTyp_ProducesTypstSource()
+    {
+        if (ToolRunner.Locate("pandoc.exe") is null)
+        {
+            return;
+        }
+
+        var md = Path.Combine(_dir, "doc.md");
+        var typ = Path.Combine(_dir, "doc.typ");
+        await File.WriteAllTextAsync(md, SampleMarkdown);
+
+        await _converter.ConvertAsync(md, ".md", ".typ", typ, CancellationToken.None);
+
+        var content = await File.ReadAllTextAsync(typ);
+        Assert.Contains("= Title", content);          // Typst level-1 heading
+        Assert.Contains("#strong[world]", content);   // Typst strong emphasis
+    }
+
+    [Fact]
+    public async Task MdToFodt_ProducesOpenDocumentXml()
+    {
+        if (ToolRunner.Locate("pandoc.exe") is null)
+        {
+            return;
+        }
+
+        var md = Path.Combine(_dir, "doc.md");
+        var fodt = Path.Combine(_dir, "doc.fodt");
+        await File.WriteAllTextAsync(md, SampleMarkdown);
+
+        await _converter.ConvertAsync(md, ".md", ".fodt", fodt, CancellationToken.None);
+
+        var content = await File.ReadAllTextAsync(fodt);
+        Assert.Contains("<?xml", content);
+        Assert.Contains("<office:document", content);
+    }
+
+    [Fact]
+    public async Task MdToPptx_ProducesZipContainer()
+    {
+        if (ToolRunner.Locate("pandoc.exe") is null)
+        {
+            return;
+        }
+
+        var md = Path.Combine(_dir, "doc.md");
+        var pptx = Path.Combine(_dir, "doc.pptx");
+        await File.WriteAllTextAsync(md, SampleMarkdown);
+
+        await _converter.ConvertAsync(md, ".md", ".pptx", pptx, CancellationToken.None);
+
+        var bytes = await File.ReadAllBytesAsync(pptx);
+        Assert.True(bytes.Length > 4 && bytes[0] == 0x50 && bytes[1] == 0x4B, "pptx should be a zip container");
+    }
+
+    [Fact]
+    public async Task MdToText_ProducesMarkdownSource()
+    {
+        if (ToolRunner.Locate("pandoc.exe") is null)
+        {
+            return;
+        }
+
+        var md = Path.Combine(_dir, "doc.md");
+        var text = Path.Combine(_dir, "doc.text");
+        await File.WriteAllTextAsync(md, SampleMarkdown);
+
+        await _converter.ConvertAsync(md, ".md", ".text", text, CancellationToken.None);
+
+        var content = await File.ReadAllTextAsync(text);
+        Assert.Contains("# Title", content);
+        Assert.Contains("**world**", content);
+    }
+
+    [Fact]
+    public async Task MdToDokuwiki_ProducesDokuWikiSource()
+    {
+        if (ToolRunner.Locate("pandoc.exe") is null)
+        {
+            return;
+        }
+
+        var md = Path.Combine(_dir, "doc.md");
+        var dokuwiki = Path.Combine(_dir, "doc.dokuwiki");
+        await File.WriteAllTextAsync(md, SampleMarkdown);
+
+        await _converter.ConvertAsync(md, ".md", ".dokuwiki", dokuwiki, CancellationToken.None);
+
+        var content = await File.ReadAllTextAsync(dokuwiki);
+        Assert.Contains("====== Title ======", content);
+    }
+
+    [Fact]
+    public async Task MdToOpml_ProducesOutlineXml()
+    {
+        if (ToolRunner.Locate("pandoc.exe") is null)
+        {
+            return;
+        }
+
+        var md = Path.Combine(_dir, "doc.md");
+        var opml = Path.Combine(_dir, "doc.opml");
+        await File.WriteAllTextAsync(md, SampleMarkdown);
+
+        await _converter.ConvertAsync(md, ".md", ".opml", opml, CancellationToken.None);
+
+        var content = await File.ReadAllTextAsync(opml);
+        Assert.Contains("<outline", content);
+    }
+
+    [Fact]
+    public async Task MdToTextile_ProducesTextileSource()
+    {
+        if (ToolRunner.Locate("pandoc.exe") is null)
+        {
+            return;
+        }
+
+        var md = Path.Combine(_dir, "doc.md");
+        var textile = Path.Combine(_dir, "doc.textile");
+        await File.WriteAllTextAsync(md, SampleMarkdown);
+
+        await _converter.ConvertAsync(md, ".md", ".textile", textile, CancellationToken.None);
+
+        var content = await File.ReadAllTextAsync(textile);
+        Assert.Contains("h1(", content); // Textile heading with attribute span
+    }
+
+    [Fact]
+    public async Task MdToOrg_ProducesOrgSource()
+    {
+        if (ToolRunner.Locate("pandoc.exe") is null)
+        {
+            return;
+        }
+
+        var md = Path.Combine(_dir, "doc.md");
+        var org = Path.Combine(_dir, "doc.org");
+        await File.WriteAllTextAsync(md, SampleMarkdown);
+
+        await _converter.ConvertAsync(md, ".md", ".org", org, CancellationToken.None);
+
+        var content = await File.ReadAllTextAsync(org);
+        Assert.Contains("* Title", content); // Org mode level-1 heading
+    }
+
+    [Fact]
+    public async Task MdToAsciidoc_ProducesAsciidocSource()
+    {
+        if (ToolRunner.Locate("pandoc.exe") is null)
+        {
+            return;
+        }
+
+        var md = Path.Combine(_dir, "doc.md");
+        var asciidoc = Path.Combine(_dir, "doc.asciidoc");
+        await File.WriteAllTextAsync(md, SampleMarkdown);
+
+        await _converter.ConvertAsync(md, ".md", ".asciidoc", asciidoc, CancellationToken.None);
+
+        var content = await File.ReadAllTextAsync(asciidoc);
+        Assert.Contains("== Title", content); // pandoc's asciidoc writer uses '==' for level 1
+    }
+
+    [Fact]
+    public async Task MdToT2t_ProducesTxt2TagsSource()
+    {
+        if (ToolRunner.Locate("pandoc.exe") is null)
+        {
+            return;
+        }
+
+        var md = Path.Combine(_dir, "doc.md");
+        var t2t = Path.Combine(_dir, "doc.t2t");
+        await File.WriteAllTextAsync(md, SampleMarkdown);
+
+        await _converter.ConvertAsync(md, ".md", ".t2t", t2t, CancellationToken.None);
+
+        var content = await File.ReadAllTextAsync(t2t);
+        Assert.Contains("= Title =", content); // txt2tags level-1 heading
+    }
+
+    [Fact]
     public void CanConvert_RespectsMatrix()
     {
         Assert.True(_converter.CanConvert(".md", ".docx"));
